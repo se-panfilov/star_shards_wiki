@@ -1,0 +1,60 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-*
+coverage
+*.local
+reports/
+coverage/
+auth/
+state/
+stats.html
+graph.svg
+./__temp*
+*.tsbuildinfo
+__temp*
+*.tgz
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Playwright
+/playwright/.cache/
+
+# Model weights and layered editor files stay out of Git until a human storage decision (AGENTS.md, Project rules)
+**/*.safetensors
+**/*.ckpt
+**/*.pt
+**/*.pth
+**/*.onnx
+**/*.gguf
+**/*.psd
+**/*.psb
+**/*.ora
+**/*.kra
+
+# Secrets and environment files. Commit only a documented .env.example without real values.
+.env
+.env.*
+!.env.example
+
+# Personal agent settings and instructions
+CLAUDE.local.md
+GEMINI.local.md
+.claude/settings.local.json
