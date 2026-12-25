@@ -1,0 +1,12 @@
+@use "./variables.scss" as *;
+
+// put your custom CSS here!
+
+// The long site name must fit next to the search field on a phone without a break inside a word.
+@media all and (max-width: 800px) {
+  .page-title {
+    font-size: 1.1rem;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
