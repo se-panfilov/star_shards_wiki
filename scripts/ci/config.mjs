@@ -1,62 +1,61 @@
-// Check repository settings that the documentation requires: TypeScript, aliases, package metadata,
-// dependencies, the lockfile, repository structure, English text, skills, and GitHub Actions workflows.
+// Check repository settings that the documentation requires: the Node.js version, installation hooks,
+// repository structure, English text, skills, and GitHub Actions workflows.
 // Usage: node scripts/ci/config.mjs
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
-import { join, posix, resolve } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { readRegularFile } from './files.mjs';
-import { listPackages, main, readJson, root, safe } from './lib.mjs';
+import { main, readJson, root, safe } from './lib.mjs';
 
-// Compiler options that each package inherits from configs/tsconfig.base.json.
-export const requiredCompilerOptions = {
-  strict: true,
-  noEmitOnError: true,
-  forceConsistentCasingInFileNames: true,
-  module: 'ESNext',
-  moduleResolution: 'Bundler',
-  verbatimModuleSyntax: true,
-  isolatedModules: true,
-  noImplicitReturns: true,
-  noFallthroughCasesInSwitch: true,
-  noImplicitOverride: true,
-  noUnusedLocals: true,
-  noUnusedParameters: true,
-  noUncheckedIndexedAccess: true,
-  exactOptionalPropertyTypes: true
-};
-// Package tsconfig files set only local paths. Other compiler options come from the shared base.
-const localCompilerOptions = new Set(['rootDir', 'outDir', 'paths']);
-// Shared bases for package tsconfig files: Node.js packages and Vue packages. The Vue base extends the Node.js base.
-const nodeBase = '../../configs/tsconfig.base.json';
-const vueBase = '../../configs/tsconfig.vue.json';
-// Scripts from the new-package skill. A package with a bin entry also needs `start`.
-const requiredScripts = ['build', 'typecheck', 'test', 'lint', 'format:check'];
 const installHooks = ['preinstall', 'install', 'postinstall', 'prepare', 'preprepare', 'postprepare'];
-const dependencyFields = ['dependencies', 'optionalDependencies', 'peerDependencies', 'bundleDependencies', 'bundledDependencies'];
-const exactVersion = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const ruleFileNames = new Set(['agents.md', 'skill.md', 'claude.md', 'gemini.md']);
 const lockfiles = new Set(['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lockb', 'bun.lock']);
 const vendoredSkills = /^\.(agents|claude|codex|gemini)\/skills\//;
+// Unmodified Quartz source. See docs/QUARTZ.md.
+const vendoredQuartz = /^quartz\//;
+const generatedOutput = /^(public|\.quartz|\.quartz-cache)\//;
+// Shared Obsidian settings of the content vault. Other Obsidian files are personal.
+const obsidianState = /(^|\/)(\.obsidian|\.trash)\//;
+export const obsidianSettings = ['content/.obsidian/app.json'];
+const privateContent = /(^|\/)private\//i;
 const fullSha = /^[^\s@]+@[0-9a-f]{40}$/;
 // Images, media, archives, and model weights stay out of Git until a human decides how to store them (AGENTS.md, Project rules).
-const binaryAsset = /\.(png|jpe?g|webp|gif|bmp|tiff?|psd|psb|ora|kra|exr|safetensors|ckpt|pt|pth|bin|onnx|gguf|zip|tgz|gz|7z)$/i;
-// Repository text is in English. These files are vendored or record upstream bytes, so they are not checked.
-const languageExempt = [vendoredSkills, /^docs\/skill-patches\//, /^docs\/skill-provenance\.json$/, /^skills-lock\.json$/, /^package-lock\.json$/];
+const binaryAsset = /\.(png|jpe?g|webp|avif|gif|bmp|ico|tiff?|mp3|m4a|ogg|opus|flac|wav|mp4|webm|mov|mkv|avi|pdf|psd|psb|ora|kra|exr|safetensors|ckpt|pt|pth|bin|onnx|gguf|zip|tgz|gz|7z)$/i;
+// Technical text is in English. Wiki articles and the site configuration contain Russian interface text.
+// The other files are vendored or record upstream bytes.
+const languageExempt = [
+  /^content\//,
+  /^quartz\.config\.yaml$/,
+  vendoredQuartz,
+  vendoredSkills,
+  /^docs\/skill-patches\//,
+  /^docs\/skill-provenance\.json$/,
+  /^skills-lock\.json$/,
+  /^package-lock\.json$/
+];
 const textFile = /\.(md|mjs|cjs|js|ts|json|ya?ml|toml|txt)$|(^|\/)\.[a-z]+(rc|ignore|attributes|config)$|(^|\/)(LICENSE|CODEOWNERS)$/;
 const cyrillic = /[\u0400-\u04FF]/;
 // Events that run with write access or secrets for code or text from pull requests and comments.
 export const forbiddenWorkflowEvents = ['pull_request_target', 'workflow_run', 'issue_comment', 'pull_request_review', 'pull_request_review_comment', 'discussion', 'discussion_comment'];
-// Shell scripts that are permitted. Use TypeScript or Node.js unless a documented reason requires Bash.
+// Shell scripts that are permitted. Use Node.js unless a documented reason requires Bash.
 export const shellScriptAllowlist = [];
 // Binary files that a human approved for Git. Add an entry only after the storage decision.
-export const binaryAssetAllowlist = [];
+export const binaryAssetAllowlist = [
+  'content/media/elmaren-landscape.webp',
+  'content/media/elmaren-map.webp',
+  'content/media/firefly.webp',
+  'content/media/firefly-chime.mp3',
+  // Part of the Quartz copy.
+  'quartz/static/icon.png',
+  'quartz/static/og-image.png'
+];
 // Tools that a skill can use without a permission prompt in Claude Code. Bash, Write, Edit, and network tools follow the host permission rules.
 export const skillToolAllowlist = ['Read', 'Grep', 'Glob', 'LSP', 'Task', 'AskUserQuestion', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet'];
 // Skills that this repository maintains. All other skills in .agents/skills must be in docs/skill-provenance.json.
-export const localSkills = ['new-package', 'project-workflow'];
+export const localSkills = ['project-workflow'];
 // Agent host files that can run commands, grant tool permissions, start MCP servers, or replace AGENTS.md.
 // A pull request can add them without a review of the instruction files. Add an entry only after a human decision.
 export const hostConfigAllowlist = [];
@@ -75,12 +74,7 @@ export const hostConfigPatterns = [
   /(^|\/)\.(cursorrules|windsurfrules)$/i,
   /(^|\/)\.clinerules(\/|$)/i
 ];
-// Runtime dependencies that a human approved for each package, by package name. Add an entry only after a dependency review.
-export const runtimeDependencyAllowlist = {};
-
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
-
 // .nvmrc selects the Node.js and npm versions of the CI jobs. An exact version prevents an unreviewed change of the tools.
 export function nvmrcProblems(text) {
   if (text === undefined) return ['.nvmrc: file not found.'];
@@ -93,116 +87,10 @@ export function enginesProblems(rootManifest, nvmrc) {
   return rootManifest?.engines?.node === expected ? [] : [`package.json: engines.node must be "${safe(expected)}", the same version as .nvmrc.`];
 }
 
-// Base TypeScript configuration: required options must be present with the documented values.
-export function baseTsconfigProblems(config) {
-  const options = isObject(config?.compilerOptions) ? config.compilerOptions : {};
-  return Object.entries(requiredCompilerOptions)
-    .filter(([key, value]) => options[key] !== value)
-    .map(([key, value]) => `configs/tsconfig.base.json: compilerOptions.${key} must be ${JSON.stringify(value)}.`);
-}
-
-// A Vue package extends the Vue base. Its sources include .vue files, and its alias also resolves them.
-export const isVuePackage = (config) => config?.extends === vueBase;
-
-// Package TypeScript configuration: local paths only and one package alias.
-export function packageTsconfigProblems(dir, config) {
-  const file = `packages/${dir}/tsconfig.json`;
-  const problems = [];
-  const options = isObject(config?.compilerOptions) ? config.compilerOptions : {};
-  const vue = isVuePackage(config);
-  const aliasTarget = vue ? ['./src/*'] : ['./src/*.ts'];
-  if (config?.extends !== nodeBase && !vue) problems.push(`${file}: extends must point to ${nodeBase} or ${vueBase}.`);
-  for (const key of Object.keys(options)) if (!localCompilerOptions.has(key)) problems.push(`${file}: set compilerOptions.${key} only in configs/tsconfig.base.json.`);
-  if (options.rootDir !== '.') problems.push(`${file}: rootDir must be ".".`);
-  if (options.outDir !== 'dist') problems.push(`${file}: outDir must be "dist".`);
-  const paths = isObject(options.paths) ? options.paths : {};
-  for (const [key, value] of Object.entries(paths)) {
-    if (key === `@${dir}/*`) {
-      if (!same(value, aliasTarget)) problems.push(`${file}: paths["@${dir}/*"] must be ${JSON.stringify(aliasTarget)}.`);
-    } else {
-      problems.push(`${file}: the alias ${safe(key)} is not permitted. Use only @${dir}/*. Use workspace dependencies for other packages.`);
-    }
-  }
-  if (!(`@${dir}/*` in paths)) problems.push(`${file}: the alias @${dir}/* is missing.`);
-  for (const pattern of vue ? ['src/**/*.ts', 'src/**/*.vue'] : ['src/**/*.ts']) {
-    if (!Array.isArray(config?.include) || !config.include.includes(pattern)) problems.push(`${file}: include must contain ${pattern}.`);
-  }
-  for (const excluded of ['dist', 'node_modules']) {
-    if (!Array.isArray(config?.exclude) || !config.exclude.includes(excluded)) problems.push(`${file}: exclude must contain ${excluded}.`);
-  }
-  return problems;
-}
-
-// Vite and Vitest must resolve the same package alias to the package source directory.
-export function aliasProblems(dir, packageRoot, viteAlias, vitestAlias) {
-  const expected = { [`@${dir}`]: resolve(packageRoot, 'src') };
-  const problems = [];
-  for (const [name, alias] of [
-    ['vite.config.mjs', viteAlias],
-    ['vitest.config.mjs', vitestAlias]
-  ]) {
-    if (!same(alias, expected)) problems.push(`packages/${dir}/${name}: resolve.alias must contain only @${dir} → src.`);
-  }
-  return problems;
-}
-
-// Package metadata from the new-package skill and docs/WORKSPACES.md.
-export function manifestProblems(dir, manifest, rootManifest, exists = () => true) {
-  const file = `packages/${dir}/package.json`;
-  const problems = [];
-  if (typeof manifest.description !== 'string' || manifest.description.trim() === '') problems.push(`${file}: description is missing.`);
-  if (typeof manifest.license !== 'string' || manifest.license.trim() === '') problems.push(`${file}: license is missing.`);
-  if (manifest.private !== true) problems.push(`${file}: private must be true. Publication needs a separate human decision.`);
-  if (manifest.type !== 'module') problems.push(`${file}: type must be "module".`);
-  if (manifest.engines?.node !== rootManifest.engines?.node) problems.push(`${file}: engines.node must be the same as in the root package.json (${safe(rootManifest.engines?.node)}).`);
-  if (!exists('README.md')) problems.push(`packages/${dir}: README.md is missing.`);
-  if (!isObject(manifest.exports)) problems.push(`${file}: exports must be an object.`);
-  const scripts = isObject(manifest.scripts) ? manifest.scripts : {};
-  for (const name of requiredScripts) if (typeof scripts[name] !== 'string') problems.push(`${file}: the ${name} script is missing.`);
-  for (const name of installHooks) if (name in scripts) problems.push(`${file}: the ${name} script is not permitted. Do not use installation hooks.`);
-  const targets = isObject(manifest.bin) ? [...new Set(Object.values(manifest.bin))] : [];
-  if (manifest.bin !== undefined && targets.length !== 1) {
-    problems.push(`${file}: bin must point to one entry point.`);
-  } else if (targets.length === 1) {
-    const [target] = targets;
-    const start = typeof scripts.start === 'string' ? scripts.start : '';
-    if (!start.split('&&').some((part) => part.trim() === `node ${target}`)) problems.push(`${file}: start must run node ${safe(target)}, the same as bin.`);
-    const sourceEntry = posix
-      .normalize(String(target))
-      .replace(/^dist\//, '')
-      .replace(/\.js$/, '.ts');
-    if (!exists(sourceEntry)) problems.push(`${file}: the source file ${safe(sourceEntry)} for bin is missing.`);
-    else if (!exists(sourceEntry, '#!/usr/bin/env node\n')) problems.push(`packages/${dir}/${safe(sourceEntry)}: the entry point must start with #!/usr/bin/env node.`);
-  }
-  for (const field of dependencyFields) {
-    const value = manifest[field];
-    if (value === undefined) continue;
-    const names = Array.isArray(value) ? value : isObject(value) ? Object.keys(value) : [];
-    const allowed = runtimeDependencyAllowlist[manifest.name] ?? [];
-    for (const name of names) if (!allowed.includes(name)) problems.push(`${file}: ${field}.${safe(name)} is not in the approved runtime dependencies in scripts/ci/config.mjs.`);
-  }
-  if (manifest.devDependencies !== undefined) problems.push(`${file}: keep devDependencies in the root package.json.`);
-  return problems;
-}
-
-// Development dependencies must use exact versions, because save-exact applies only to new installs.
-export function exactVersionProblems(file, manifest) {
-  return Object.entries(isObject(manifest.devDependencies) ? manifest.devDependencies : {})
-    .filter(([, value]) => typeof value !== 'string' || !exactVersion.test(value))
-    .map(([name, value]) => `${file}: devDependencies.${safe(name)} must have an exact version, not ${safe(value)}.`);
-}
-
-// The package version must agree with the root lockfile. A difference shows a manual version edit.
-export function lockfileProblems(packages, lockfile) {
-  const problems = [];
-  for (const item of packages) {
-    const entry = lockfile?.packages?.[`packages/${item.dir}`];
-    if (!entry) problems.push(`package-lock.json: the packages/${item.dir} entry is missing.`);
-    else if (entry.version !== item.version || entry.name !== item.name) {
-      problems.push(`package-lock.json: packages/${item.dir} must be ${safe(item.name)}@${item.version}. Change versions only with npm version.`);
-    }
-  }
-  return problems;
+// npm must not run repository code during installation.
+export function installHookProblems(manifest) {
+  const scripts = isObject(manifest?.scripts) ? manifest.scripts : {};
+  return installHooks.filter((name) => name in scripts).map((name) => `package.json: the ${name} script is not permitted. Do not use installation hooks.`);
 }
 
 // Repository structure: rule file names, generated output, lockfiles, shell scripts, and binary assets. `files` are tracked paths.
@@ -215,6 +103,9 @@ export function structureProblems(files) {
     if (['AGENTS.md', 'CLAUDE.md', 'GEMINI.md'].includes(name) && parts.length > 1 && !vendoredSkills.test(path))
       problems.push(`${safe(path)}: an agent rule file is permitted only in the repository root.`);
     if (parts.includes('dist')) problems.push(`${safe(path)}: generated dist/ output is not kept in Git.`);
+    if (generatedOutput.test(path)) problems.push(`${safe(path)}: generated Quartz output is not kept in Git.`);
+    if (obsidianState.test(path) && !obsidianSettings.includes(path)) problems.push(`${safe(path)}: personal Obsidian files are not kept in Git.`);
+    if (privateContent.test(path)) problems.push(`${safe(path)}: private notes are not kept in this public repository.`);
     if (lockfiles.has(name) && path !== 'package-lock.json') problems.push(`${safe(path)}: use only the root package-lock.json.`);
     if (/\.(sh|bash|zsh)$/.test(name) && !vendoredSkills.test(path) && !shellScriptAllowlist.includes(path)) {
       problems.push(`${safe(path)}: the Bash script is not in the permitted list. Use Node.js or document the exception.`);
@@ -456,37 +347,13 @@ function trackedFiles(base) {
   return result.stdout.split('\0').filter(Boolean);
 }
 
-async function configAlias(path) {
-  const config = (await import(pathToFileURL(path).href)).default;
-  return config?.resolve?.alias;
-}
-
-export async function configProblems(base = root, files = trackedFiles(base)) {
+export function configProblems(base = root, files = trackedFiles(base)) {
   const problems = [];
-  problems.push(...baseTsconfigProblems(readJson(join(base, 'configs', 'tsconfig.base.json'))));
   const rootManifest = readJson(join(base, 'package.json'));
   const nvmrc = readRegularFile(join(base, '.nvmrc'));
-  problems.push(...exactVersionProblems('package.json', rootManifest));
   problems.push(...nvmrcProblems(nvmrc));
   problems.push(...enginesProblems(rootManifest, nvmrc));
-  const packages = listPackages(base);
-  for (const item of packages) {
-    const packageRoot = join(base, 'packages', item.dir);
-    problems.push(...packageTsconfigProblems(item.dir, readJson(join(packageRoot, 'tsconfig.json'))));
-    problems.push(...aliasProblems(item.dir, packageRoot, await configAlias(join(packageRoot, 'vite.config.mjs')), await configAlias(join(packageRoot, 'vitest.config.mjs'))));
-    const exists = (path, prefix) => {
-      const full = join(packageRoot, path);
-      let text;
-      try {
-        text = readRegularFile(full);
-      } catch {
-        return false;
-      }
-      return text !== undefined && (prefix === undefined || text.startsWith(prefix));
-    };
-    problems.push(...manifestProblems(item.dir, readJson(join(packageRoot, 'package.json')), rootManifest, exists));
-  }
-  problems.push(...lockfileProblems(packages, readJson(join(base, 'package-lock.json'))));
+  problems.push(...installHookProblems(rootManifest));
   problems.push(...structureProblems(files));
   problems.push(...languageProblems(files, (path) => readRegularFile(join(base, path))));
   problems.push(...adapterProblems(base));
@@ -503,9 +370,9 @@ export async function configProblems(base = root, files = trackedFiles(base)) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  await main(async () => {
-    const problems = await configProblems();
+  await main(() => {
+    const problems = configProblems();
     if (problems.length) throw new Error(`The repository settings do not agree with the documentation:\n${problems.join('\n')}`);
-    console.log('The TypeScript, package, structure, language, skill, and GitHub Actions settings agree with the documentation.');
+    console.log('The Node.js, structure, language, skill, and GitHub Actions settings agree with the documentation.');
   });
 }

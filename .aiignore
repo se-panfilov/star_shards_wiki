@@ -18,7 +18,9 @@ out/
 reports/
 coverage/
 
-apps/**/public/
+public/
+.quartz/
+.quartz-cache/
 **/*.glb
 **/*.gltf
 **/*.bin

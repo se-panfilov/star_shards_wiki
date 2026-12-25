@@ -7,7 +7,7 @@ import { test } from 'node:test';
 
 import { readRegularFile } from '../../scripts/ci/files.mjs';
 import { root } from '../../scripts/ci/lib.mjs';
-import { aiLinkProblems, branchProblems, changesPackage, lockfileChanges, pullRequestBodyProblems, versionProblems, versionStep } from '../../scripts/ci/rules.mjs';
+import { aiLinkProblems, branchProblems, lockfileChanges, pullRequestBodyProblems } from '../../scripts/ci/rules.mjs';
 import { commitMessageProblems, pushProblems } from '../../scripts/git-rules.mjs';
 
 const script = join(root, 'scripts', 'git-rules.mjs');
@@ -65,24 +65,6 @@ test('a pull request description starts with tl;dr and has the template sections
   assert.equal(pullRequestBodyProblems(`_One_\n_Two_\n## tl;dr${sections}`).length, 1);
   assert.equal(pullRequestBodyProblems('## tl;dr\n\nText.').length, 2);
   assert.equal(pullRequestBodyProblems('').length, 3);
-});
-
-test('package versions change by exactly one step when package files change', () => {
-  assert.equal(versionStep('1.2.3', '1.2.3'), 'same');
-  assert.equal(versionStep('1.2.3', '1.2.4'), 'patch');
-  assert.equal(versionStep('1.2.3', '1.3.0'), 'minor');
-  assert.equal(versionStep('1.2.3', '2.0.0'), 'major');
-  for (const head of ['1.2.5', '1.3.1', '2.1.0', '1.2.2', '1.2.3-beta.1']) assert.equal(versionStep('1.2.3', head), 'invalid', head);
-  assert.ok(changesPackage('demo', 'packages/demo/src/cli.ts'));
-  assert.ok(changesPackage('demo', 'packages/demo/README.md'));
-  assert.ok(!changesPackage('demo', 'packages/demo/test/cli.test.ts'));
-  assert.ok(!changesPackage('demo', 'packages/demo-other/src/cli.ts'));
-  const item = { dir: 'demo', name: '@scope/demo', baseVersion: '1.0.0' };
-  assert.deepEqual(versionProblems([{ ...item, version: '1.0.0' }], ['packages/demo/test/a.test.ts', 'docs/X.md']), []);
-  assert.deepEqual(versionProblems([{ ...item, version: '1.0.1' }], ['packages/demo/src/cli.ts']), []);
-  assert.match(versionProblems([{ ...item, version: '1.0.0' }], ['packages/demo/src/cli.ts']).join(''), /npm version patch --workspace @scope\/demo/);
-  assert.match(versionProblems([{ ...item, version: '1.0.2' }], ['packages/demo/src/cli.ts']).join(''), /exactly one/);
-  assert.deepEqual(versionProblems([{ ...item, baseVersion: undefined, version: '0.1.0' }], ['packages/demo/src/cli.ts']), []);
 });
 
 test('new lockfile packages come from the npm registry with integrity and no unreviewed install script', () => {

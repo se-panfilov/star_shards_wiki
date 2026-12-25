@@ -22,23 +22,14 @@ LICENSE      text
 *README*     text
 VERSION     text
 
-## LINTERS
-.eslintrc     text
-
 ## CONFIGS
-.babelrc    text
 .nvmrc    text
 .editorconfig  text
-.eslintignore  text
 .gitattributes text
 .gitconfig     text
 .gitignore     text
-.htaccess      text
-.htpasswd      text
-*.npmignore    text
 *.yaml         text
 *.yml          text
-yarn.lock       text
 
 ## GRAPHICS
 *.ai   binary
@@ -62,6 +53,14 @@ yarn.lock       text
 *.tiff binary
 *.wbmp binary
 *.webp binary
+
+## SOUND AND VIDEO
+*.mp3  binary
+*.m4a  binary
+*.ogg  binary
+*.wav  binary
+*.mp4  binary
+*.webm binary
 
 ## ARCHIVES
 *.7z  binary

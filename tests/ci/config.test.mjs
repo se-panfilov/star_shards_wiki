@@ -1,29 +1,23 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
   adapterProblems,
-  aliasProblems,
-  baseTsconfigProblems,
   configProblems,
   enginesProblems,
-  exactVersionProblems,
   frontmatter,
+  installHookProblems,
   languageProblems,
-  lockfileProblems,
-  manifestProblems,
   nvmrcProblems,
-  packageTsconfigProblems,
-  requiredCompilerOptions,
+  obsidianSettings,
   skillProblems,
   structureProblems,
   workflowRuleProblems
 } from '../../scripts/ci/config.mjs';
-import { root } from '../../scripts/ci/lib.mjs';
 
 function temporary(t, prefix) {
   const directory = mkdtempSync(join(tmpdir(), prefix));
@@ -31,118 +25,30 @@ function temporary(t, prefix) {
   return directory;
 }
 
-const rootManifest = { engines: { node: '>=26.12.1' } };
-const goodManifest = {
-  name: '@scope/demo',
-  version: '0.1.0',
-  description: 'Demo',
-  private: true,
-  license: 'MIT',
-  type: 'module',
-  engines: { node: '>=26.12.1' },
-  bin: { 'demo-cli': 'dist/src/cli.js' },
-  exports: { '.': './dist/src/index.js' },
-  scripts: {
-    build: 'vite build',
-    typecheck: 'tsc --noEmit',
-    test: 'npm run build && vitest run',
-    lint: 'eslint .',
-    'format:check': 'prettier --check .',
-    start: 'npm run build && node dist/src/cli.js'
-  }
-};
-const exists = (path, prefix) => ['README.md', 'src/cli.ts'].includes(path) && (prefix === undefined || path === 'src/cli.ts');
-const goodTsconfig = {
-  extends: '../../configs/tsconfig.base.json',
-  compilerOptions: { rootDir: '.', outDir: 'dist', paths: { '@demo/*': ['./src/*.ts'] } },
-  include: ['src/**/*.ts', 'test/**/*.ts'],
-  exclude: ['dist', 'node_modules']
-};
 // Build Cyrillic text at run time, so that this source file stays in English.
 const cyrillicWord = String.fromCodePoint(0x0442, 0x0435, 0x043a, 0x0441, 0x0442);
 
-test('the current repository passes the configuration check', async () => {
-  assert.deepEqual(await configProblems(), []);
+test('the current repository passes the configuration check', () => {
+  assert.deepEqual(configProblems(), []);
 });
 
-test('the base tsconfig keeps every required compiler option', () => {
-  assert.deepEqual(baseTsconfigProblems({ compilerOptions: requiredCompilerOptions }), []);
-  const problems = baseTsconfigProblems({ compilerOptions: { ...requiredCompilerOptions, strict: false, moduleResolution: 'Node' } });
-  assert.equal(problems.length, 2);
-  assert.match(problems.join('\n'), /strict/);
-  assert.match(problems.join('\n'), /moduleResolution/);
-  assert.equal(baseTsconfigProblems({}).length, Object.keys(requiredCompilerOptions).length);
+test('installation hooks are rejected', () => {
+  assert.deepEqual(installHookProblems({ scripts: { build: 'quartz build' } }), []);
+  assert.equal(installHookProblems({ scripts: { postinstall: 'node x.js', prepare: 'node y.js' } }).length, 2);
 });
 
-test('a package tsconfig sets only local paths and its own alias', () => {
-  assert.deepEqual(packageTsconfigProblems('demo', goodTsconfig), []);
-  const bad = {
-    extends: './other.json',
-    compilerOptions: { rootDir: 'src', outDir: 'lib', strict: false, paths: { '@/*': ['./src/*'], '@other/*': ['../other/src/*.ts'] } },
-    include: ['test/**/*.ts'],
-    exclude: ['dist']
-  };
-  const problems = packageTsconfigProblems('demo', bad).join('\n');
-  for (const pattern of [/extends/, /strict/, /rootDir/, /outDir/, /@\/\*/, /@other/, /alias @demo\/\* is missing/, /include/, /node_modules/]) assert.match(problems, pattern);
-});
-
-test('a Vue package tsconfig extends the Vue base, includes .vue files, and resolves its alias without an extension', () => {
-  const vue = {
-    ...goodTsconfig,
-    extends: '../../configs/tsconfig.vue.json',
-    compilerOptions: { ...goodTsconfig.compilerOptions, paths: { '@demo/*': ['./src/*'] } },
-    include: ['src/**/*.ts', 'src/**/*.vue']
-  };
-  assert.deepEqual(packageTsconfigProblems('demo', vue), []);
-  const problems = packageTsconfigProblems('demo', { ...vue, compilerOptions: { ...vue.compilerOptions, paths: { '@demo/*': ['./src/*.ts'] } }, include: ['src/**/*.ts'] }).join('\n');
-  for (const pattern of [/paths\["@demo\/\*"\] must be \["\.\/src\/\*"\]/, /include must contain src\/\*\*\/\*\.vue/]) assert.match(problems, pattern);
-  assert.match(
-    packageTsconfigProblems('demo', { ...goodTsconfig, compilerOptions: { ...goodTsconfig.compilerOptions, paths: { '@demo/*': ['./src/*'] } } }).join('\n'),
-    /must be \["\.\/src\/\*\.ts"\]/
-  );
-});
-
-test('Vite and Vitest aliases must point to the package source', () => {
-  const packageRoot = resolve('/repo/packages/demo');
-  const alias = { '@demo': join(packageRoot, 'src') };
-  assert.deepEqual(aliasProblems('demo', packageRoot, alias, alias), []);
-  assert.equal(aliasProblems('demo', packageRoot, { '@demo': join(packageRoot, 'lib') }, undefined).length, 2);
-  assert.equal(aliasProblems('demo', packageRoot, alias, { ...alias, '@': join(packageRoot, 'src') }).length, 1);
-});
-
-test('package metadata follows the package requirements', () => {
-  assert.deepEqual(manifestProblems('demo', goodManifest, rootManifest, exists), []);
-  const library = { ...goodManifest, bin: undefined, scripts: { ...goodManifest.scripts, start: undefined } };
-  assert.deepEqual(manifestProblems('demo', library, rootManifest, exists), []);
-  const bad = {
-    ...goodManifest,
-    description: '',
-    private: false,
-    type: 'commonjs',
-    engines: { node: '>=20' },
-    exports: './dist/src/index.js',
-    scripts: { build: 'vite build', start: 'node dist/other.js', postinstall: 'node x.js' },
-    dependencies: { sharp: '1.0.0' },
-    devDependencies: { vitest: '5.0.0' }
-  };
-  const problems = manifestProblems('demo', bad, rootManifest, () => false).join('\n');
-  for (const pattern of [/description/, /private/, /type/, /engines/, /README/, /exports/, /typecheck/, /lint/, /format:check/, /start/, /postinstall/, /sharp/, /devDependencies/, /src\/cli\.ts/]) {
-    assert.match(problems, pattern);
-  }
-  assert.match(manifestProblems('demo', { ...goodManifest, bin: { a: 'dist/a.js', b: 'dist/b.js' } }, rootManifest, exists).join('\n'), /one entry point/);
-  assert.match(manifestProblems('demo', goodManifest, rootManifest, (path, prefix) => prefix === undefined).join('\n'), /#!\/usr\/bin\/env node/);
-});
-
-test('development dependencies use exact versions', () => {
-  assert.deepEqual(exactVersionProblems('package.json', { devDependencies: { eslint: '10.13.0', next: '1.0.0-rc.1' } }), []);
-  assert.equal(exactVersionProblems('package.json', { devDependencies: { eslint: '^10.13.0', prettier: '~3.0.0', vite: 'latest' } }).length, 3);
-});
-
-test('the package version agrees with the root lockfile', () => {
-  const packages = [{ dir: 'demo', name: '@scope/demo', version: '0.1.1' }];
-  assert.deepEqual(lockfileProblems(packages, { packages: { 'packages/demo': { name: '@scope/demo', version: '0.1.1' } } }), []);
-  assert.match(lockfileProblems(packages, { packages: { 'packages/demo': { name: '@scope/demo', version: '0.1.0' } } }).join(''), /npm version/);
-  assert.match(lockfileProblems(packages, { packages: {} }).join(''), /entry is missing/);
+test('generated output, personal Obsidian files, and private notes are rejected', () => {
+  assert.deepEqual(structureProblems([...obsidianSettings, 'content/index.md', 'quartz.lock.json']), []);
+  const files = [
+    'public/index.html',
+    '.quartz/plugins/x.js',
+    'content/.obsidian/workspace.json',
+    'content/.trash/a.md',
+    'content/private/plot.md',
+    'content/characters/Private/a.md',
+    'content/media/a.mp3'
+  ];
+  assert.equal(structureProblems(files).length, files.length);
 });
 
 test('repository structure rejects lowercase rule files, dist, extra lockfiles, shell scripts, and binary assets', () => {
@@ -197,12 +103,15 @@ test('repository structure rejects agent host settings and override instruction 
     );
 });
 
-test('tracked text files outside vendored content are in English', () => {
+test('tracked technical text is in English, wiki content is exempt', () => {
   const files = {
     'docs/A.md': `Text ${cyrillicWord}.`,
     'src/a.ts': 'English only.',
     '.agents/skills/vendor/SKILL.md': cyrillicWord,
     'docs/skill-patches/x.patch': cyrillicWord,
+    'content/index.md': cyrillicWord,
+    'quartz.config.yaml': cyrillicWord,
+    'quartz/i18n/locales/ru-RU.ts': cyrillicWord,
     'image.bin': cyrillicWord
   };
   const problems = languageProblems(Object.keys(files), (path) => files[path]);
@@ -323,37 +232,4 @@ test('.nvmrc must contain an exact Node.js version and agree with engines', () =
   assert.deepEqual(enginesProblems({ engines: { node: '>=26.12.1' } }, '26.12.1\n'), []);
   assert.equal(enginesProblems({ engines: { node: '>=24.12.0' } }, '26.12.1\n').length, 1);
   assert.equal(enginesProblems({}, '26.12.1\n').length, 1);
-});
-
-test('the configuration check reads a copied repository with a synthetic package', async (t) => {
-  // Node.js loads modules from real paths. On macOS the temporary directory is a link to /private.
-  const base = realpathSync(temporary(t, 'aigg-config-repo-'));
-  for (const path of ['.nvmrc', 'package.json', 'package-lock.json', 'configs', '.github', '.agents', '.claude', 'docs']) {
-    cpSync(join(root, path), join(base, path), { recursive: true, verbatimSymlinks: true, filter: (source) => !/[\\/](node_modules|dist)([\\/]|$)/.test(source) });
-  }
-  // The copied Vite configurations import the installed development dependencies.
-  symlinkSync(join(root, 'node_modules'), join(base, 'node_modules'), 'junction');
-  const files = ['package.json', 'package-lock.json'];
-  assert.deepEqual(await configProblems(base, files), []);
-
-  const demo = join(base, 'packages', 'demo');
-  mkdirSync(join(demo, 'src'), { recursive: true });
-  writeFileSync(join(demo, 'package.json'), JSON.stringify({ ...goodManifest, bin: undefined, scripts: { ...goodManifest.scripts, start: undefined } }));
-  writeFileSync(join(demo, 'tsconfig.json'), JSON.stringify(goodTsconfig));
-  writeFileSync(join(demo, 'README.md'), '# Demo\n');
-  const configImport = (name) => `import { fileURLToPath } from 'node:url';\nimport { ${name} } from '../../configs/${name === 'nodePackageConfig' ? 'vite' : 'vitest'}.config.mjs';\n`;
-  writeFileSync(
-    join(demo, 'vite.config.mjs'),
-    `${configImport('nodePackageConfig')}export default nodePackageConfig({ root: fileURLToPath(new URL('.', import.meta.url)), namespace: 'demo', modules: ['index'] });\n`
-  );
-  writeFileSync(
-    join(demo, 'vitest.config.mjs'),
-    `${configImport('nodeTestConfig')}const root = fileURLToPath(new URL('.', import.meta.url));\nexport default nodeTestConfig({ root, resolve: { alias: { '@demo': root + 'src' } } });\n`
-  );
-  // The lockfile has no entry for the synthetic package, so only that problem is expected.
-  assert.deepEqual(await configProblems(base, files), ['package-lock.json: the packages/demo entry is missing.']);
-
-  const tsconfig = join(base, 'configs', 'tsconfig.base.json');
-  writeFileSync(tsconfig, readFileSync(tsconfig, 'utf8').replace('"strict": true', '"strict": false'));
-  assert.match((await configProblems(base, files)).join('\n'), /strict/);
 });

@@ -3,9 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-
-import { test } from 'vitest';
 
 const workspace = fileURLToPath(new URL('../../', import.meta.url));
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_') && !key.toUpperCase().startsWith('GITLEAKS_')));
@@ -16,7 +15,7 @@ const secret = ['gh', 'p_', 'm7K2p9Z4v6B8n3X5q1R0s2T4u6V8w9Y1a3C5'].join('');
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'aigg-gitleaks-'));
-  t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'scripts', 'ci'), { recursive: true });
   for (const path of [
     'scripts/scan-secrets.mjs',

@@ -1,10 +1,10 @@
-// Check pull request rules from AGENTS.md: branch name, description, commit messages, version changes, and new dependencies.
+// Check pull request rules from AGENTS.md: branch name, description, commit messages, and new dependencies.
 // Usage: HEAD_REF=<branch> BASE_SHA=<sha> HEAD_SHA=<sha> PR_TITLE=<text> PR_BODY=<text> node scripts/ci/pr-rules.mjs
 import { spawnSync } from 'node:child_process';
 import { devNull } from 'node:os';
 
-import { listPackages, main, root, safe, summary } from './lib.mjs';
-import { aiLinkProblems, branchProblems, lockfileChanges, pullRequestBodyProblems, versionProblems } from './rules.mjs';
+import { main, root, safe, summary } from './lib.mjs';
+import { aiLinkProblems, branchProblems, lockfileChanges, pullRequestBodyProblems } from './rules.mjs';
 
 const objectName = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('GIT_')));
@@ -39,8 +39,6 @@ await main(() => {
   }
 
   const changedFiles = git(['diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', mergeBase, headSha]).split('\0').filter(Boolean);
-  const packages = listPackages().map((item) => ({ ...item, baseVersion: readJsonAt(mergeBase, `packages/${item.dir}/package.json`)?.version }));
-  problems.push(...versionProblems(packages, changedFiles));
 
   if (changedFiles.includes('package-lock.json')) {
     const { changes, problems: lockProblems } = lockfileChanges(readJsonAt(mergeBase, 'package-lock.json'), readJsonAt(headSha, 'package-lock.json'));
@@ -57,5 +55,5 @@ await main(() => {
   }
 
   if (problems.length) throw new Error(`The pull request does not follow the repository rules:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
-  console.log(`The PR rules are satisfied: branch, description, ${Math.floor(commits.length / 2)} commit(s), versions, and dependencies.`);
+  console.log(`The PR rules are satisfied: branch, description, ${Math.floor(commits.length / 2)} commit(s), and dependencies.`);
 });

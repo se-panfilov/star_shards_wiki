@@ -23,6 +23,20 @@ graph.svg
 __temp*
 *.tgz
 
+# Quartz output and caches
+/public/
+.quartz/
+.quartz-cache/
+prof/
+
+# Obsidian: share only the minimal vault settings
+.obsidian/*
+!/content/.obsidian/app.json
+.trash/
+
+# Private notes must not enter this public repository
+private/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -33,9 +47,6 @@ __temp*
 *.njsproj
 *.sln
 *.sw?
-
-# Playwright
-/playwright/.cache/
 
 # Model weights and layered editor files stay out of Git until a human storage decision (AGENTS.md, Project rules)
 **/*.safetensors
