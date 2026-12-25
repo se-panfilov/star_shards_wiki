@@ -36,6 +36,12 @@ Restart `npm run dev` after you change `quartz.config.yaml`, if the page does no
 | `enableCaseRedirects: false`                           | The redirects serve addresses from Quartz 4. This site never had such addresses.              |
 | `tag-list` enabled, properties panel hidden            | Readers see the tags, but not the technical properties.                                       |
 
+## Local server
+
+`npm run dev` loads [dev-watch.mjs](../scripts/dev-watch.mjs) before Quartz. Quartz 5.6.0 also watches the TypeScript files in `node_modules`.
+On macOS, these approximately 11,000 watchers stop the server with the error `EMFILE: too many open files`. The module removes them and changes no Quartz file.
+After a Quartz upgrade, look at the `globby` call in `quartz/cli/handlers.js`. If it excludes `node_modules`, delete the module and its `--import` option.
+
 ## Requests from the published site
 
 The site has no server, database, or analytics. Articles, search, styles, and fonts come only from GitHub Pages.

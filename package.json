@@ -20,7 +20,7 @@
     "check:plugins": "node quartz/bootstrap-cli.mjs plugin doctor",
     "check:site": "node scripts/check-site.mjs",
     "check:types": "tsc --noEmit",
-    "dev": "node quartz/bootstrap-cli.mjs build --serve",
+    "dev": "node --import ./scripts/dev-watch.mjs quartz/bootstrap-cli.mjs build --serve",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "gitleaks:files": "node scripts/scan-secrets.mjs files",
