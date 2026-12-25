@@ -4,8 +4,6 @@
 These files are instructions, not permission controls or a sandbox.
 Behavior depends on the host, version, trust settings, and higher-priority instructions.
 
-The rule structure, host adapters, and third-party skills are general. Each project fills in the template sections of AGENTS.md and adds its domain rules. See [Adapt the template](ADAPTING.md).
-
 ## Files and discovery
 
 Use uppercase `AGENTS.md` and `SKILL.md`. Do not add lowercase or duplicate rule files.
@@ -26,10 +24,9 @@ See [WRITING.md](WRITING.md) for English documentation rules based on ASD-STE100
 
 ## Project skills
 
-| Skill                                                           | Purpose                                                                   | Claude adapter                                                   |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [project-workflow](../.agents/skills/project-workflow/SKILL.md) | Package development, data format and schema changes, and security review. | [/project-workflow](../.claude/skills/project-workflow/SKILL.md) |
-| [new-package](../.agents/skills/new-package/SKILL.md)           | Steps to add a library, CLI, or Vue application to `packages/`.           | [/new-package](../.claude/skills/new-package/SKILL.md)           |
+| Skill                                                           | Purpose                                                           | Claude adapter                                                   |
+| --------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [project-workflow](../.agents/skills/project-workflow/SKILL.md) | Configuration, tooling, and content changes, and security review. | [/project-workflow](../.claude/skills/project-workflow/SKILL.md) |
 
 The Claude [security-reviewer](../.claude/agents/security-reviewer.md) subagent performs the separate security review in its own context.
 It has no edit tools. Its instructions forbid repository writes, Git history changes, publication, downloads, paid calls, and network use.
@@ -39,7 +36,7 @@ It reports findings. A human decides how to handle each finding.
 
 ## Enforcement status
 
-ESLint rules, a configuration check, Git hooks, and CI jobs enforce part of the rules. They are the same for each person and each agent, because they use only repository files, Git, and GitHub Actions. See [Enforced rules](ENFORCED_RULES.md).
+A configuration check, a site check, Git hooks, and CI jobs enforce part of the rules. They are the same for each person and each agent, because they use only repository files, Git, and GitHub Actions. See [Enforced rules](ENFORCED_RULES.md).
 `npm run check:config` compares each third-party skill file with the hash in [docs/skill-provenance.json](skill-provenance.json). See [Installed third-party skills](INSTALLED_SKILLS.md#manual-hash-check) for the manual command.
 Cloud agents work in a new clone without local Git hooks. CI repeats each hook check for this reason.
 
@@ -62,6 +59,5 @@ Static checks do not prove that every vendor session follows instructions.
 - Change requirements in AGENTS.md and workflow instructions in the shared skill.
 - Keep each Claude skill description equal to the shared description.
 - Keep adapters small. Check relative paths after directory changes.
-- Read package documentation before moving a package rule to repository scope.
 - Never add global permissions, automatic hooks, publication credentials, or network actions to adapters.
 - Do not add host settings files, such as `.claude/settings.json` or `.mcp.json`, without a human decision. `npm run check:config` rejects them. See [Enforced rules](ENFORCED_RULES.md#configuration-check).

@@ -4,7 +4,6 @@ export const protectedBranches = ['master', 'main'];
 export const branchTypes = ['feature', 'bugfix', 'docs', 'refactor', 'test', 'chore'];
 // <type>/<short_description>: a known prefix and lowercase English words separated by underscores.
 export const branchPattern = new RegExp(`^(${branchTypes.join('|')})/[a-z0-9]+(?:_[a-z0-9]+)*$`);
-const version = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 // Links to AI agent threads, chats, sessions, and tasks, by host name and path prefix.
 // Product pages without a conversation are not matched.
@@ -73,42 +72,9 @@ export function pullRequestBodyProblems(body) {
   return problems;
 }
 
-// Compare two versions. The result is 'same', 'patch', 'minor', 'major', or 'invalid' for a skipped or reduced version.
-export function versionStep(base, head) {
-  const left = version.exec(base);
-  const right = version.exec(head);
-  if (!left || !right) return 'invalid';
-  const [, a = '', b = '', c = ''] = left;
-  const [, x = '', y = '', z = ''] = right;
-  const [major, minor, patch] = [Number(a), Number(b), Number(c)];
-  const [nextMajor, nextMinor, nextPatch] = [Number(x), Number(y), Number(z)];
-  if (nextMajor === major && nextMinor === minor && nextPatch === patch) return 'same';
-  if (nextMajor === major && nextMinor === minor && nextPatch === patch + 1) return 'patch';
-  if (nextMajor === major && nextMinor === minor + 1 && nextPatch === 0) return 'minor';
-  if (nextMajor === major + 1 && nextMinor === 0 && nextPatch === 0) return 'major';
-  return 'invalid';
-}
-
-// Files under packages/<dir>/test/ do not change the package behavior, so they do not require a version change.
-export function changesPackage(dir, path) {
-  return path.startsWith(`packages/${dir}/`) && !path.startsWith(`packages/${dir}/test/`);
-}
-
-export function versionProblems(packages, changedFiles) {
-  const problems = [];
-  for (const item of packages) {
-    if (item.baseVersion === undefined) continue;
-    const step = versionStep(item.baseVersion, item.version);
-    const changed = changedFiles.some((path) => changesPackage(item.dir, path));
-    if (step === 'invalid') problems.push(`${item.name}: the version ${item.baseVersion} → ${item.version} must change by exactly one patch, minor, or major step.`);
-    else if (changed && step === 'same')
-      problems.push(`${item.name}: files in packages/${item.dir} changed. Increase the version once: npm version patch --workspace ${item.name} --no-git-tag-version --ignore-scripts.`);
-  }
-  return problems;
-}
-
 // Packages with an install script that a human reviewed. npm ci --ignore-scripts prevents the script from running.
-export const reviewedInstallScripts = ['lefthook'];
+// Quartz needs @parcel/watcher, esbuild, and fsevents. Each one works without its script.
+export const reviewedInstallScripts = ['@parcel/watcher', 'esbuild', 'fsevents', 'lefthook'];
 
 // Compare lockfile entries. New or changed packages must come from the npm registry with an integrity value.
 export function lockfileChanges(baseLock, headLock) {

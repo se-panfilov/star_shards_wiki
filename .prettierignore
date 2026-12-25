@@ -1,5 +1,4 @@
 **/node_modules/**
-**/dist/**
 **/coverage/**
 **/reports/**
 **/package-lock.json
@@ -11,3 +10,19 @@ skills-lock.json
 *.tgz
 docs/skill-provenance.json
 
+# Generated output
+public/**
+.quartz/**
+.quartz-cache/**
+quartz.lock.json
+
+# Unmodified Quartz source. See docs/QUARTZ.md.
+quartz/**
+quartz.ts
+globals.d.ts
+index.d.ts
+tsconfig.json
+quartz.config.default.yaml
+
+# Articles keep the formatting of Obsidian.
+content/**

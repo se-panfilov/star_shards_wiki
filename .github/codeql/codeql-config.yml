@@ -1,5 +1,5 @@
 # CodeQL configuration for the CodeQL workflow.
-# Analyze maintained source only. Generated output and vendored skills are outside the scope.
+# Analyze maintained source only. Generated output, vendored skills, and the Quartz copy are outside the scope.
 name: Repository CodeQL configuration
 
 queries:
@@ -10,3 +10,5 @@ paths-ignore:
   - '**/node_modules/**'
   - '.agents/**'
   - '.claude/skills/**'
+  - 'public/**'
+  - 'quartz/**'
