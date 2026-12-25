@@ -1,6 +1,6 @@
-# Check the pull request rules from AGENTS.md: branch name, description, commit messages, versions, and lockfile changes.
+# Check the pull request rules from AGENTS.md: branch name, description, commit messages, and lockfile changes.
 # This workflow is separate from Tests. A change to the title or description starts only this workflow.
-# Thus an `edited` event does not make skipped `plan` or `repository` checks that can hide a failed result of Tests.
+# Thus an `edited` event does not start the site build again.
 
 name: PR rules
 
