@@ -23,7 +23,7 @@ The local adaptations are general. A project can add its own items to the "Proje
 | grilling                  | mattpocock/skills  | Ask plan questions in rounds, each with a recommended answer.         |
 | writing-for-agents        | mattpocock/skills  | Apply writing principles to agent instructions and skills.            |
 
-The project skills `project-workflow` and `new-package` are not third-party skills. [The agent setup guide](AI_AGENTS.md#project-skills) describes them.
+The project skill `project-workflow` is not a third-party skill. [The agent setup guide](AI_AGENTS.md#project-skills) describes it.
 Project requirements remain in [AGENTS.md](../AGENTS.md).
 Installing a skill does not authorize its scripts, network requests, delegation, or changes to user data.
 Use the host's applicable permission controls for those actions.

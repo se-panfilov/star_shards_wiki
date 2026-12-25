@@ -6,11 +6,12 @@ Do not claim full conformance from a sentence counter or an unchecked vocabulary
 
 ## Language
 
-- Write everything in the repository in English: code, code comments, user interface text, documentation, tests, and reports.
+- Write code, code comments, documentation, tests, and reports in English.
+- Write wiki articles in `content/` and the interface text in `quartz.config.yaml` in Russian. The rules in this document do not apply to articles.
 - Write the CLI interface, user-facing task reports, and agent reports in English.
 - Keep commands, paths, identifiers, quoted software labels, and license text exact.
 - Write test names, test data, and test comments in English. Tests are not user interaction.
-- Write identifiers in documented data formats in lowercase ASCII `snake_case`. Use only ASCII characters in file names and data keys.
+- Use only ASCII characters in file names and data keys outside `content/`. See [the content guide](CONTENT.md) for article names.
 
 ## Terms
 
@@ -33,7 +34,7 @@ The project documents contain decisions, proposals, and research results. Mark t
 
 1. Use one consistent technical term for each concept.
 2. Use dictionary words with their approved meanings and parts of speech.
-3. Define necessary technical terms in the glossary or the relevant package documentation.
+3. Define necessary technical terms in the glossary.
 4. Put one instruction in each procedure sentence.
 5. Use the imperative and active voice for procedures.
 6. Put necessary conditions before the related instruction.
