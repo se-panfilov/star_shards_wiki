@@ -109,8 +109,12 @@ plugins:
   - source: '@quartz-themes/core'
     enabled: true
     options:
-      theme: its-theme.ttrpg-dnd
-      mode: both
+      theme: Chronicle
+#      theme: forgotten-golden-sanctuary
+#      theme: its-theme.ttrpg-dnd
+#      mode: both
+      mode: dark
+      themeFonts: false
   - source: '@quartz-community/explicit-publish'
     enabled: false
   - source: '@quartz-community/unlisted-pages'
